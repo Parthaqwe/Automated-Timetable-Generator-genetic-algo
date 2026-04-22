@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Timetable Pro{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Dashboard</h1>
+    <div class="header-sub">Overview of your scheduling system</div>
+  </div>
+  <a href="{{ url_for('generate') }}" class="btn btn-accent">
+    ⚡ Generate Timetable
+  </a>
+</div>
+
+<div class="page-body">
+
+  <!-- Stat Cards -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon blue">👩‍🏫</div>
+      <div class="stat-info">
+        <div class="stat-value">{{ teacher_count }}</div>
+        <div class="stat-label">Teachers</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon teal">📚</div>
+      <div class="stat-info">
+        <div class="stat-value">{{ subject_count }}</div>
+        <div class="stat-label">Subjects</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon purple">🎓</div>
+      <div class="stat-info">
+        <div class="stat-value">{{ section_count }}</div>
+        <div class="stat-label">Sections</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon orange">🏫</div>
+      <div class="stat-info">
+        <div class="stat-value">{{ room_count }}</div>
+        <div class="stat-label">Rooms</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+
+    <!-- Quick Actions -->
+    <div class="card">
+      <div class="card-header"><h2>🚀 Quick Actions</h2></div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+        <a href="{{ url_for('upload_csv') }}" class="btn btn-primary btn-lg" style="width:100%;justify-content:center;">
+          📤 Upload Teacher CSV
+        </a>
+        <a href="{{ url_for('generate') }}" class="btn btn-accent btn-lg" style="width:100%;justify-content:center;">
+          ⚡ Generate All Timetables
+        </a>
+        <a href="{{ url_for('timetable') }}" class="btn btn-outline btn-lg" style="width:100%;justify-content:center;">
+          📋 View Timetables
+        </a>
+        <a href="{{ url_for('data_management') }}" class="btn btn-outline btn-lg" style="width:100%;justify-content:center;">
+          🗄️ Manage Data
+        </a>
+      </div>
+    </div>
+
+    <!-- Recent Generations -->
+    <div class="card">
+      <div class="card-header"><h2>📊 Recent Generations</h2></div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;">
+        {% if recent_runs %}
+          {% for run in recent_runs %}
+          <div class="run-card">
+            <div class="run-status-dot status-{{ run.status }}"></div>
+            <div>
+              <div style="font-weight:600;font-size:.88rem;">{{ run.year }}-{{ run.section }}</div>
+              <div style="font-size:.75rem;color:var(--text-muted);">
+                Gen: {{ run.generations_used }} &bull;
+                Conflicts: {{ run.conflict_score }} &bull;
+                Fitness: {{ "%.3f"|format(run.final_fitness) }}
+              </div>
+            </div>
+            <div>
+              <span class="badge {% if run.status == 'done' %}badge-green{% elif run.status == 'partial' %}badge-orange{% else %}badge-red{% endif %}">
+                {{ run.status }}
+              </span>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div style="text-align:center;padding:40px;color:var(--text-muted);">
+            <div style="font-size:2rem;margin-bottom:8px;">📭</div>
+            No timetables generated yet.<br>
+            <a href="{{ url_for('generate') }}" style="color:var(--accent);font-weight:600;">Generate now →</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Getting started guide -->
+  {% if teacher_count == 0 %}
+  <div class="card" style="margin-top:20px;border:2px dashed var(--accent);background:linear-gradient(135deg,#f0fdfa,#f8fafc);">
+    <div class="card-body">
+      <h2 style="color:var(--primary);margin-bottom:16px;">🎯 Getting Started</h2>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;">
+        {% for step, icon, title, desc in [
+          (1,'📤','Upload CSV','Upload your teacher_load.csv with subject assignments'),
+          (2,'🏫','Add Rooms','Default rooms are provided, or upload rooms.csv'),
+          (3,'⚡','Generate','Run the Genetic Algorithm for each section'),
+          (4,'✏️','Edit','Drag-and-drop to fine-tune the generated timetable'),
+        ] %}
+        <div style="text-align:center;padding:16px;">
+          <div style="font-size:2rem;margin-bottom:8px;">{{ icon }}</div>
+          <div style="font-weight:700;color:var(--primary);margin-bottom:4px;">{{ step }}. {{ title }}</div>
+          <div style="font-size:.8rem;color:var(--text-muted);">{{ desc }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

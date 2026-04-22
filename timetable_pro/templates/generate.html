@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% block title %}Generate Timetable — Timetable Pro{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>⚡ Generate Timetable</h1>
+    <div class="header-sub">Run the Genetic Algorithm scheduler for each section</div>
+  </div>
+</div>
+
+<div class="page-body">
+  <div style="display:grid;grid-template-columns:360px 1fr;gap:24px;align-items:start;">
+
+    <!-- Config Panel -->
+    <div class="card">
+      <div class="card-header"><h2>⚙️ Configuration</h2></div>
+      <div class="card-body">
+
+        <div class="form-group">
+          <label class="form-label">Select Sections</label>
+          {% if sections %}
+          <div class="section-chips" id="sectionChips">
+            <div class="section-chip active" data-all="true" onclick="toggleAll(this)">All Sections</div>
+            {% for sec in sections %}
+            <div class="section-chip" data-year="{{ sec.year }}" data-section="{{ sec.name }}"
+                 onclick="toggleChip(this)">{{ sec.label }}</div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div style="padding:16px;background:var(--surface2);border-radius:var(--radius-sm);
+                      color:var(--text-muted);font-size:.85rem;text-align:center;">
+            ⚠️ No sections found.<br>
+            <a href="{{ url_for('upload_csv') }}" style="color:var(--accent);font-weight:600;">Upload CSV first →</a>
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Max Generations</label>
+          <input type="number" class="form-control" id="maxGens" value="500" min="50" max="2000">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Population Size</label>
+          <input type="number" class="form-control" id="popSize" value="60" min="20" max="200">
+        </div>
+
+        <div style="padding:12px 14px;background:var(--surface2);border-radius:var(--radius-sm);
+                    font-size:.8rem;color:var(--text-muted);margin-bottom:14px;">
+          ℹ️ GA stops when <strong>conflict score = 0</strong> or max generations reached.
+          Each section is scheduled independently.
+        </div>
+
+        <button class="btn btn-accent btn-lg" id="generateBtn"
+                style="width:100%;justify-content:center;"
+                onclick="startGeneration()" {% if not sections %}disabled{% endif %}>
+          ⚡ Start Generation
+        </button>
+      </div>
+    </div>
+
+    <!-- Progress Panel -->
+    <div class="card" id="progressPanel">
+      <div class="card-header"><h2>📊 Generation Progress</h2></div>
+      <div class="card-body">
+
+        <div id="idleState" style="text-align:center;padding:48px;color:var(--text-muted);">
+          <div style="font-size:3rem;margin-bottom:12px;">🧬</div>
+          <p style="font-size:1rem;font-weight:600;margin-bottom:8px;">Ready to Generate</p>
+          <p style="font-size:.85rem;">Configure settings and press <strong>Start Generation</strong></p>
+        </div>
+
+        <div id="progressState" style="display:none;">
+          <div id="progressList" style="display:flex;flex-direction:column;gap:12px;max-height:480px;overflow-y:auto;">
+          </div>
+        </div>
+
+        <div id="doneState" style="display:none;text-align:center;padding:24px;">
+          <div style="font-size:2.5rem;margin-bottom:8px;">🎉</div>
+          <p style="font-size:1rem;font-weight:700;color:var(--primary);">Generation Complete!</p>
+          <p style="font-size:.85rem;color:var(--text-muted);margin:8px 0 16px;">
+            View and edit your timetables below.
+          </p>
+          <a href="{{ url_for('timetable') }}" class="btn btn-accent">
+            📋 View Timetables →
+          </a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Previous runs -->
+  {% if runs %}
+  <div class="card" style="margin-top:24px;">
+    <div class="card-header"><h2>📜 Generation History</h2></div>
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead><tr>
+          <th>Section</th><th>Status</th><th>Generations</th>
+          <th>Conflicts</th><th>Fitness</th><th>Created</th><th>Action</th>
+        </tr></thead>
+        <tbody>
+        {% for run in runs %}
+        <tr>
+          <td><strong>{{ run.year }}-{{ run.section }}</strong></td>
+          <td>
+            <span class="badge {% if run.status == 'done' %}badge-green{% elif run.status == 'partial' %}badge-orange{% else %}badge-red{% endif %}">
+              {{ run.status }}
+            </span>
+          </td>
+          <td>{{ run.generations_used }}</td>
+          <td>
+            {% if run.conflict_score == 0 %}
+            <span class="badge badge-green">✅ 0</span>
+            {% else %}
+            <span class="badge badge-red">⚠️ {{ run.conflict_score }}</span>
+            {% endif %}
+          </td>
+          <td>{{ "%.4f"|format(run.final_fitness) }}</td>
+          <td style="font-size:.8rem;color:var(--text-muted);">{{ run.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td>
+            <a href="{{ url_for('timetable', year=run.year, section_name=run.section) }}"
+               class="btn btn-outline btn-sm">View →</a>
+          </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let selectedSections = [];
+let pendingQueue = [];
+let currentIdx = 0;
+
+function toggleAll(chip) {
+  document.querySelectorAll('.section-chip:not([data-all])').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  selectedSections = [];
+  document.querySelectorAll('.section-chip[data-year]').forEach(c => {
+    selectedSections.push({year: c.dataset.year, section: c.dataset.section});
+  });
+}
+
+function toggleChip(chip) {
+  document.querySelector('.section-chip[data-all]').classList.remove('active');
+  chip.classList.toggle('active');
+  selectedSections = [];
+  document.querySelectorAll('.section-chip[data-year].active').forEach(c => {
+    selectedSections.push({year: c.dataset.year, section: c.dataset.section});
+  });
+}
+
+// Default: all sections selected
+document.addEventListener('DOMContentLoaded', () => {
+  toggleAll(document.querySelector('.section-chip[data-all]'));
+});
+
+async function startGeneration() {
+  if (selectedSections.length === 0) {
+    showToast('Please select at least one section.', 'error'); return;
+  }
+  const btn = document.getElementById('generateBtn');
+  btn.disabled = true; btn.textContent = '⏳ Running…';
+
+  document.getElementById('idleState').style.display = 'none';
+  document.getElementById('progressState').style.display = 'block';
+  document.getElementById('doneState').style.display = 'none';
+
+  const maxGens = parseInt(document.getElementById('maxGens').value);
+  const popSize = parseInt(document.getElementById('popSize').value);
+
+  pendingQueue = [...selectedSections];
+  currentIdx = 0;
+
+  // Clear progress list
+  document.getElementById('progressList').innerHTML = '';
+
+  for (const sec of pendingQueue) {
+    await runSection(sec.year, sec.section, maxGens, popSize);
+  }
+
+  document.getElementById('doneState').style.display = 'block';
+  btn.disabled = false; btn.textContent = '⚡ Start Generation';
+}
+
+async function runSection(year, section, maxGens, popSize) {
+  const key = `${year}-${section}`;
+  const list = document.getElementById('progressList');
+
+  // Create progress card
+  const card = document.createElement('div');
+  card.id = `card-${key}`;
+  card.style.cssText = 'padding:14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface2);';
+  card.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <strong style="font-size:.9rem;">${year}-${section}</strong>
+      <span id="status-${key}" class="badge badge-blue">Running…</span>
+    </div>
+    <div style="display:flex;gap:24px;font-size:.78rem;color:var(--text-muted);margin-bottom:8px;">
+      <span>Generation: <strong id="gen-${key}">0</strong></span>
+      <span>Fitness: <strong id="fit-${key}">0.0000</strong></span>
+      <span>Conflicts: <strong id="conf-${key}">—</strong></span>
+    </div>
+    <div class="progress-bar-outer"><div class="progress-bar-inner" id="prog-${key}" style="width:0%"></div></div>
+  `;
+  list.appendChild(card);
+  list.scrollTop = list.scrollHeight;
+
+  // Start generation
+  const startRes = await fetch('/api/generate', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({year, section, max_gens: maxGens, pop_size: popSize})
+  });
+  if (!startRes.ok) {
+    document.getElementById(`status-${key}`).textContent = 'Failed';
+    document.getElementById(`status-${key}`).className = 'badge badge-red';
+    return;
+  }
+
+  // Poll SSE progress
+  return new Promise(resolve => {
+    const evtSource = new EventSource(`/api/generate/progress/${key}`);
+    evtSource.onmessage = (e) => {
+      const data = JSON.parse(e.data);
+      const pct = Math.min(99, Math.round((data.gen / maxGens) * 100));
+      document.getElementById(`gen-${key}`).textContent = data.gen;
+      document.getElementById(`fit-${key}`).textContent = (data.fitness||0).toFixed(4);
+      document.getElementById(`conf-${key}`).textContent = data.conflicts >= 0 ? data.conflicts : '—';
+      document.getElementById(`prog-${key}`).style.width = pct + '%';
+
+      if (data.done) {
+        evtSource.close();
+        document.getElementById(`prog-${key}`).style.width = '100%';
+        const result = data.result || {};
+        const conflicts = result.conflict_score ?? data.conflicts;
+        const statusEl = document.getElementById(`status-${key}`);
+        if (conflicts === 0) {
+          statusEl.textContent = '✅ Zero Conflicts!';
+          statusEl.className = 'badge badge-green';
+          card.style.borderColor = 'var(--accent)';
+          card.style.background = '#f0fdfa';
+        } else {
+          statusEl.textContent = `⚠️ ${conflicts} conflict${conflicts!==1?'s':''}`;
+          statusEl.className = 'badge badge-orange';
+        }
+        resolve();
+      }
+    };
+    evtSource.onerror = () => { evtSource.close(); resolve(); };
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,35 @@
+teacher_name,subject_name,type,year,section,hours_per_week
+Dr. Sharma,Data Structures,Lecture,SE,A,3
+Dr. Sharma,Data Structures,Lecture,SE,B,3
+Prof. Kulkarni,Database Management Systems,Lecture,SE,ALL,4
+Prof. Kulkarni,DBMS Lab,Lab,SE,ALL,4
+Dr. Mehta,Computer Networks,Lecture,SE,A,3
+Dr. Mehta,Computer Networks,Lecture,SE,B,3
+Prof. Joshi,Operating Systems,Lecture,SE,ALL,3
+Ms. Patil,Microprocessors,Lecture,SE,ALL,3
+Ms. Patil,Microprocessors Lab,Lab,SE,ALL,2
+Dr. Reddy,Theory of Computation,Lecture,SE,ALL,3
+Dr. Sharma,Design and Analysis of Algorithms,Lecture,TE,A,4
+Prof. Kulkarni,Machine Learning,Lecture,TE,ALL,4
+Prof. Kulkarni,ML Lab,Lab,TE,ALL,4
+Dr. Mehta,Computer Networks,Lecture,TE,ALL,3
+Prof. Joshi,Software Engineering,Lecture,TE,ALL,3
+Ms. Patil,Web Technologies,Lecture,TE,ALL,3
+Ms. Patil,Web Lab,Lab,TE,ALL,2
+Dr. Verma,Artificial Intelligence,Lecture,TE,ALL,3
+Dr. Verma,AI Lab,Lab,TE,ALL,2
+Dr. Reddy,Compiler Design,Lecture,TE,ALL,3
+Prof. Singh,Engineering Mathematics,Lecture,FE,ALL,4
+Prof. Singh,Basic Electronics,Lecture,FE,ALL,3
+Dr. Gupta,Programming in C,Lecture,FE,ALL,3
+Dr. Gupta,C Programming Lab,Lab,FE,ALL,4
+Ms. Nair,Engineering Physics,Lecture,FE,ALL,3
+Ms. Nair,Physics Lab,Lab,FE,ALL,2
+Dr. Kumar,Engineering Chemistry,Lecture,FE,ALL,3
+Prof. Iyer,Project Management,Lecture,BE,ALL,3
+Dr. Kumar,Cloud Computing,Lecture,BE,ALL,3
+Dr. Kumar,Cloud Lab,Lab,BE,ALL,4
+Prof. Singh,Distributed Systems,Lecture,BE,ALL,3
+Dr. Verma,Deep Learning,Lecture,BE,ALL,4
+Dr. Verma,DL Lab,Lab,BE,ALL,4
+Ms. Patil,Information Security,Lecture,BE,ALL,3

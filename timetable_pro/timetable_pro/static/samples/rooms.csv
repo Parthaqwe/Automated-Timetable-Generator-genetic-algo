@@ -1,0 +1,11 @@
+room_name,capacity,is_lab
+Room-101,70,false
+Room-102,70,false
+Room-103,65,false
+Room-104,60,false
+Room-105,60,false
+Room-106,55,false
+Lab-A,40,true
+Lab-B,40,true
+Lab-C,35,true
+Seminar-Hall,100,false

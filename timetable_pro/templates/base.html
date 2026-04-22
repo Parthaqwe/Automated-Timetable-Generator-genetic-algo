@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Timetable Pro — Intelligent Academic Scheduler with Genetic Algorithm">
+  <title>{% block title %}Timetable Pro{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+
+<!-- ── Sidebar ─────────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">📅</div>
+    <div class="logo-text">Timetable<span>Pro</span></div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Overview</div>
+    <a href="{{ url_for('dashboard') }}"
+       class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}">
+      <span class="nav-icon">🏠</span> Dashboard
+    </a>
+
+    <div class="nav-section-label">Setup</div>
+    <a href="{{ url_for('upload_csv') }}"
+       class="nav-item {% if request.endpoint == 'upload_csv' %}active{% endif %}">
+      <span class="nav-icon">📤</span> Upload CSV
+    </a>
+    <a href="{{ url_for('data_management') }}"
+       class="nav-item {% if request.endpoint == 'data_management' %}active{% endif %}">
+      <span class="nav-icon">🗄️</span> Data Manager
+    </a>
+
+    <div class="nav-section-label">Scheduler</div>
+    <a href="{{ url_for('generate') }}"
+       class="nav-item {% if request.endpoint == 'generate' %}active{% endif %}">
+      <span class="nav-icon">⚡</span> Generate
+    </a>
+    <a href="{{ url_for('timetable') }}"
+       class="nav-item {% if request.endpoint == 'timetable' %}active{% endif %}">
+      <span class="nav-icon">📋</span> View &amp; Edit
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    Timetable Pro v2.0<br>GA Scheduler Engine
+  </div>
+</aside>
+
+<!-- ── Main ────────────────────────────────────────────── -->
+<div class="main-content">
+  {% block content %}{% endblock %}
+</div>
+
+<!-- ── Flash messages ──────────────────────────────────── -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="flash-container" id="flashContainer">
+    {% for category, message in messages %}
+    <div class="flash {{ category }}" onclick="this.remove()">
+      <span>{% if category == 'success' %}✅{% elif category == 'error' %}❌{% else %}ℹ️{% endif %}</span>
+      <span>{{ message }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <script>
+    setTimeout(() => {
+      document.querySelectorAll('.flash').forEach(el => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity .4s';
+        setTimeout(() => el.remove(), 400);
+      });
+    }, 5000);
+  </script>
+  {% endif %}
+{% endwith %}
+
+<!-- ── Toast container ─────────────────────────────────── -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+function showToast(msg, type='info') {
+  const icons = {success:'✅', error:'❌', info:'ℹ️'};
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `<span>${icons[type]||'ℹ️'}</span><span>${msg}</span>`;
+  document.getElementById('toastContainer').prepend(t);
+  setTimeout(() => { t.style.opacity='0'; t.style.transition='opacity .4s';
+    setTimeout(()=>t.remove(),400); }, 4000);
+}
+</script>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

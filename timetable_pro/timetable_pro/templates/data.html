@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}Data Manager — Timetable Pro{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>🗄️ Data Manager</h1>
+    <div class="header-sub">View and manage all teachers, subjects, sections, and rooms</div>
+  </div>
+  <a href="{{ url_for('upload_csv') }}" class="btn btn-accent">📤 Upload CSV</a>
+</div>
+
+<div class="page-body">
+
+  <!-- Teachers -->
+  <div class="card" style="margin-bottom:20px;">
+    <div class="card-header">
+      <h2>👩‍🏫 Teachers ({{ teachers|length }})</h2>
+    </div>
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead><tr><th>#</th><th>Name</th><th>Department</th><th>Max Hrs/Week</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% for t in teachers %}
+          <tr>
+            <td style="color:var(--text-muted)">{{ t.id }}</td>
+            <td><strong>{{ t.name }}</strong></td>
+            <td>{{ t.department or '—' }}</td>
+            <td><span class="badge badge-blue">{{ t.max_hours_per_week }}h</span></td>
+            <td>
+              <button class="btn btn-danger btn-sm" onclick="deleteItem('teachers', {{ t.id }}, '{{ t.name }}')">
+                🗑
+              </button>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-muted);">
+            No teachers. <a href="{{ url_for('upload_csv') }}" style="color:var(--accent);">Upload CSV →</a>
+          </td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Subjects -->
+  <div class="card" style="margin-bottom:20px;">
+    <div class="card-header"><h2>📚 Subjects ({{ subjects|length }})</h2></div>
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead><tr><th>#</th><th>Name</th><th>Year</th><th>Type</th><th>Hrs/Week</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% for s in subjects %}
+          <tr>
+            <td style="color:var(--text-muted)">{{ s.id }}</td>
+            <td><strong>{{ s.name }}</strong></td>
+            <td><span class="badge badge-purple">{{ s.year }}</span></td>
+            <td>
+              <span class="badge {% if s.subject_type == 'Lab' %}badge-teal{% else %}badge-blue{% endif %}">
+                {{ s.subject_type }}
+              </span>
+            </td>
+            <td>{{ s.hours_per_week }}h</td>
+            <td>
+              <button class="btn btn-danger btn-sm" onclick="deleteItem('subjects', {{ s.id }}, '{{ s.name }}')">
+                🗑
+              </button>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">No subjects.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+
+    <!-- Sections -->
+    <div class="card">
+      <div class="card-header"><h2>🎓 Sections ({{ sections|length }})</h2></div>
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead><tr><th>Year</th><th>Section</th><th>Max Students</th><th>Actions</th></tr></thead>
+          <tbody>
+            {% for sec in sections %}
+            <tr>
+              <td><span class="badge badge-blue">{{ sec.year }}</span></td>
+              <td><strong>{{ sec.name }}</strong></td>
+              <td>{{ sec.max_students }}</td>
+              <td>
+                <button class="btn btn-danger btn-sm"
+                        onclick="deleteItem('sections', {{ sec.id }}, '{{ sec.label }}')">🗑</button>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text-muted);">No sections.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Rooms -->
+    <div class="card">
+      <div class="card-header">
+        <h2>🏫 Rooms ({{ rooms|length }})</h2>
+        <button class="btn btn-accent btn-sm" onclick="toggleAddRoom()">+ Add Room</button>
+      </div>
+      <div class="card-body" id="addRoomForm" style="display:none;padding-bottom:0;">
+        <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+          <div class="form-group" style="flex:2;margin:0;">
+            <label class="form-label">Room Name</label>
+            <input class="form-control" id="roomName" placeholder="e.g. Room-106">
+          </div>
+          <div class="form-group" style="flex:1;margin:0;">
+            <label class="form-label">Capacity</label>
+            <input class="form-control" type="number" id="roomCap" value="60">
+          </div>
+          <div class="form-group" style="flex:1;margin:0;">
+            <label class="form-label">Type</label>
+            <select class="form-control" id="roomIsLab">
+              <option value="false">Classroom</option>
+              <option value="true">Lab</option>
+            </select>
+          </div>
+          <button class="btn btn-accent" style="margin-bottom:16px;" onclick="addRoom()">Add</button>
+        </div>
+      </div>
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead><tr><th>Name</th><th>Capacity</th><th>Type</th><th>Actions</th></tr></thead>
+          <tbody>
+            {% for r in rooms %}
+            <tr>
+              <td><strong>{{ r.name }}</strong></td>
+              <td>{{ r.capacity }}</td>
+              <td>
+                <span class="badge {% if r.is_lab %}badge-teal{% else %}badge-gray{% endif %}">
+                  {{ 'Lab' if r.is_lab else 'Classroom' }}
+                </span>
+              </td>
+              <td>
+                <button class="btn btn-danger btn-sm"
+                        onclick="deleteRoom({{ r.id }}, '{{ r.name }}')">🗑</button>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text-muted);">No rooms.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function deleteItem(type, id, name) {
+  if (!confirm(`Delete "${name}"? This may affect generated timetables.`)) return;
+  const endpoints = {teachers:'teachers', subjects:'subjects', sections:'sections'};
+  const res = await fetch(`/api/${endpoints[type]}/${id}`, {method:'DELETE'});
+  if (res.ok) { showToast(`Deleted: ${name}`, 'success'); setTimeout(()=>location.reload(), 700); }
+  else showToast('Error deleting item', 'error');
+}
+
+function toggleAddRoom() {
+  const f = document.getElementById('addRoomForm');
+  f.style.display = f.style.display === 'none' ? 'block' : 'none';
+}
+
+async function addRoom() {
+  const name   = document.getElementById('roomName').value.trim();
+  const cap    = parseInt(document.getElementById('roomCap').value);
+  const is_lab = document.getElementById('roomIsLab').value === 'true';
+  if (!name) { showToast('Room name required', 'error'); return; }
+  const res = await fetch('/api/rooms', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({name, capacity: cap, is_lab})
+  });
+  if (res.ok) { showToast(`Room "${name}" added!`, 'success'); setTimeout(()=>location.reload(), 700); }
+  else { const e = await res.json(); showToast(e.error||'Error', 'error'); }
+}
+
+async function deleteRoom(id, name) {
+  if (!confirm(`Delete room "${name}"?`)) return;
+  const res = await fetch(`/api/rooms/${id}`, {method:'DELETE'});
+  if (res.ok) { showToast(`Room "${name}" deleted`, 'success'); setTimeout(()=>location.reload(), 700); }
+  else showToast('Error deleting room', 'error');
+}
+</script>
+{% endblock %}

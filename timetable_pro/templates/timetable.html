@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Timetable — {{ selected_year }}-{{ selected_section }} — Timetable Pro{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>📋 Timetable Viewer &amp; Editor</h1>
+    <div class="header-sub">Drag cells to reschedule. Changes are validated in real-time.</div>
+  </div>
+  {% if selected_year and selected_section %}
+  <div style="display:flex;gap:8px;">
+    <button class="btn btn-outline btn-sm" onclick="validateTimetable()">🔍 Validate</button>
+    <a href="/export/csv/{{ selected_year }}/{{ selected_section }}"
+       class="btn btn-outline btn-sm">⬇ CSV</a>
+    <a href="/export/pdf/{{ selected_year }}/{{ selected_section }}"
+       class="btn btn-primary btn-sm">📄 PDF</a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="page-body">
+
+  <!-- Section tabs -->
+  <div class="card" style="margin-bottom:20px;">
+    <div class="card-body" style="padding:14px 20px;">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <span style="font-size:.8rem;font-weight:600;color:var(--text-muted);white-space:nowrap;">📂 Section:</span>
+        <div class="section-chips">
+          {% for sec in sections %}
+          <a href="{{ url_for('timetable', year=sec.year, section_name=sec.name) }}"
+             class="section-chip {% if sec.year == selected_year and sec.name == selected_section %}active{% endif %}">
+            {{ sec.label }}
+          </a>
+          {% endfor %}
+        </div>
+        {% if not sections %}
+        <span style="color:var(--text-muted);font-size:.85rem;">
+          No sections. <a href="{{ url_for('upload_csv') }}" style="color:var(--accent);">Upload CSV →</a>
+        </span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% if selected_year and selected_section %}
+
+  <!-- Edit mode toggle -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+    <div style="font-size:.85rem;color:var(--text-muted);">
+      Showing timetable for <strong>{{ selected_year }}-{{ selected_section }}</strong>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.85rem;font-weight:600;">
+      <input type="checkbox" id="editToggle" onchange="toggleEditMode(this.checked)">
+      ✏️ Edit Mode (Drag &amp; Drop)
+    </label>
+  </div>
+
+  <!-- Timetable grid -->
+  <div class="card">
+    <div class="card-body" style="padding:16px;">
+      <div class="tt-grid-wrapper">
+        <table class="tt-grid" id="ttGrid">
+          <thead>
+            <tr>
+              <th style="min-width:80px;">Day / Time</th>
+              {% for si in teaching_slots %}
+              <th>{{ slot_labels[si] }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for day in days %}
+            <tr>
+              <th class="day-header">{{ day[:3] }}</th>
+              {% for si in teaching_slots %}
+              {% set cell = grid.get(day, {}).get(si) %}
+              <td class="tt-cell {% if not cell %}empty-cell{% elif cell.is_lab %}lab-cell{% endif %}
+                                 {% if cell and cell.is_lab_part2 %}part2{% endif %}"
+                  id="cell-{{ day }}-{{ si }}"
+                  data-day="{{ day }}"
+                  data-slot="{{ si }}"
+                  data-year="{{ selected_year }}"
+                  data-section="{{ selected_section }}"
+                  {% if cell %}
+                  data-subject-id="{{ cell.subject_id }}"
+                  data-teacher-id="{{ cell.teacher_id }}"
+                  data-room-id="{{ cell.room_id }}"
+                  data-is-lab="{{ cell.is_lab|lower }}"
+                  {% endif %}>
+                {% if cell and not cell.is_lab_part2 %}
+                  <div class="tt-cell-type {% if cell.subject_type == 'Lab' %}type-lab{% else %}type-lecture{% endif %}">
+                    {{ 'Lab' if cell.subject_type == 'Lab' else 'Lec' }}
+                  </div>
+                  <div class="tt-cell-subject">{{ cell.subject_name or '—' }}</div>
+                  <div class="tt-cell-teacher">{{ cell.teacher_name or '' }}</div>
+                  <div class="tt-cell-room">{{ cell.room_name or '' }}</div>
+                {% elif cell and cell.is_lab_part2 %}
+                  <div style="font-size:.7rem;color:var(--accent-dark);text-align:center;
+                              padding-top:12px;font-style:italic;">↕ Lab cont.</div>
+                {% else %}
+                  <div style="color:#c8d3e0;font-size:.75rem;text-align:center;padding-top:16px;">—</div>
+                {% endif %}
+              </td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Legend -->
+      <div style="display:flex;gap:16px;margin-top:14px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:6px;font-size:.78rem;">
+          <div style="width:12px;height:12px;background:#dbeafe;border-radius:2px;"></div> Lecture
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:.78rem;">
+          <div style="width:12px;height:12px;background:#ccfbf1;border-radius:2px;"></div> Lab
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:.78rem;">
+          <div style="width:12px;height:12px;background:var(--surface2);border:1px dashed #d4dbe6;border-radius:2px;"></div> Free
+        </div>
+        <div style="margin-left:auto;font-size:.78rem;color:var(--text-muted);" id="editHint" style="display:none;">
+          ✋ Drag any cell to reschedule it
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Validation result -->
+  <div id="validationResult" style="display:none;margin-top:16px;"></div>
+
+  {% else %}
+  <div class="card">
+    <div class="card-body" style="text-align:center;padding:64px;">
+      <div style="font-size:3rem;margin-bottom:12px;">📭</div>
+      <h2 style="color:var(--primary);margin-bottom:8px;">No Timetable Selected</h2>
+      <p style="color:var(--text-muted);margin-bottom:20px;">
+        Select a section above or generate timetables first.
+      </p>
+      <a href="{{ url_for('generate') }}" class="btn btn-accent">⚡ Generate Now</a>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/drag_drop.js') }}"></script>
+<script>
+async function validateTimetable() {
+  const year    = '{{ selected_year }}';
+  const section = '{{ selected_section }}';
+  const res  = await fetch(`/api/validate/${year}/${section}`);
+  const data = await res.json();
+  const el   = document.getElementById('validationResult');
+
+  if (data.conflict_count === 0) {
+    el.innerHTML = `
+      <div class="card" style="border-color:#10b981;background:#d1fae5;">
+        <div class="card-body" style="padding:16px;color:#065f46;font-weight:600;">
+          ✅ Timetable is conflict-free! Zero scheduling conflicts detected.
+        </div>
+      </div>`;
+  } else {
+    const items = data.conflicts.map(c => `<li style="margin-bottom:4px;">⚠️ ${c}</li>`).join('');
+    el.innerHTML = `
+      <div class="card" style="border-color:#ef4444;">
+        <div class="card-header"><h2 style="color:#991b1b;">⚠️ ${data.conflict_count} Conflict(s) Found</h2></div>
+        <div class="card-body"><ul style="padding-left:16px;font-size:.85rem;">${items}</ul></div>
+      </div>`;
+  }
+  el.style.display = 'block';
+  el.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function toggleEditMode(enabled) {
+  document.getElementById('editHint').style.display = enabled ? 'block' : 'none';
+  if (typeof setDragEnabled === 'function') setDragEnabled(enabled);
+}
+</script>
+{% endblock %}

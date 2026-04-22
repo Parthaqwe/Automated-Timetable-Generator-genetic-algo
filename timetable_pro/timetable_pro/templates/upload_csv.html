@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block title %}Upload CSV — Timetable Pro{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>📤 Upload CSV</h1>
+    <div class="header-sub">Import teacher workload and room data from CSV files</div>
+  </div>
+</div>
+
+<div class="page-body">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;">
+
+    <!-- Teacher CSV Upload -->
+    <div class="card">
+      <div class="card-header">
+        <h2>👩‍🏫 Teacher Workload CSV</h2>
+        <a href="/static/samples/teacher_load.csv" download class="btn btn-outline btn-sm">
+          ⬇ Sample CSV
+        </a>
+      </div>
+      <div class="card-body">
+        <form method="POST" enctype="multipart/form-data" id="teacherForm">
+          <input type="hidden" name="file_type" value="teacher">
+
+          <div class="upload-zone" id="teacherZone" onclick="document.getElementById('teacherFile').click()">
+            <div class="upload-icon">📄</div>
+            <h3>Drop your CSV here or click to browse</h3>
+            <p>Accepted format: .csv</p>
+            <p id="teacherFileName" style="margin-top:8px;font-weight:600;color:var(--accent);"></p>
+          </div>
+          <input type="file" id="teacherFile" name="csv_file" accept=".csv" style="display:none"
+                 onchange="updateFileName(this,'teacherFileName')">
+
+          <div style="margin-top:16px;padding:14px;background:var(--surface2);border-radius:var(--radius-sm);font-size:.8rem;">
+            <strong>Required columns:</strong><br>
+            <code>teacher_name, subject_name, type, year, section, hours_per_week</code><br><br>
+            <strong>Example row:</strong><br>
+            <code>Dr. Sharma, Data Structures, Lecture, SE, A, 3</code><br>
+            <code>Prof. Patel, DBMS Lab, Lab, SE, ALL, 4</code>
+          </div>
+
+          <button type="submit" class="btn btn-accent btn-lg" style="width:100%;margin-top:14px;justify-content:center;">
+            📤 Upload Teacher CSV
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Rooms CSV Upload -->
+    <div class="card">
+      <div class="card-header">
+        <h2>🏫 Rooms CSV</h2>
+        <a href="/static/samples/rooms.csv" download class="btn btn-outline btn-sm">
+          ⬇ Sample CSV
+        </a>
+      </div>
+      <div class="card-body">
+        <form method="POST" enctype="multipart/form-data" id="roomsForm">
+          <input type="hidden" name="file_type" value="rooms">
+
+          <div class="upload-zone" id="roomsZone" onclick="document.getElementById('roomsFile').click()">
+            <div class="upload-icon">🏛️</div>
+            <h3>Drop rooms CSV here or click to browse</h3>
+            <p>Accepted format: .csv</p>
+            <p id="roomsFileName" style="margin-top:8px;font-weight:600;color:var(--accent);"></p>
+          </div>
+          <input type="file" id="roomsFile" name="csv_file" accept=".csv" style="display:none"
+                 onchange="updateFileName(this,'roomsFileName')">
+
+          <div style="margin-top:16px;padding:14px;background:var(--surface2);border-radius:var(--radius-sm);font-size:.8rem;">
+            <strong>Required columns:</strong><br>
+            <code>room_name, capacity, is_lab</code><br><br>
+            <strong>Example rows:</strong><br>
+            <code>Room-101, 70, false</code><br>
+            <code>Lab-A, 40, true</code>
+          </div>
+
+          <div style="margin-top:12px;padding:10px 14px;border-radius:var(--radius-sm);
+                      background:#f0fdf4;border:1px solid #bbf7d0;font-size:.8rem;color:#166534;">
+            ✅ <strong>{{ room_count }} rooms</strong> currently in system
+            (7 default rooms are pre-seeded)
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg" style="width:100%;margin-top:14px;justify-content:center;">
+            📤 Upload Rooms CSV
+          </button>
+        </form>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Sections manager -->
+  <div class="card" style="margin-top:24px;">
+    <div class="card-header">
+      <h2>🎓 Manage Sections</h2>
+      <button class="btn btn-accent btn-sm" onclick="toggleAddSection()">+ Add Section</button>
+    </div>
+    <div class="card-body">
+
+      <div id="addSectionForm" style="display:none;margin-bottom:16px;padding:16px;
+           background:var(--surface2);border-radius:var(--radius-sm);border:1px solid var(--border);">
+        <div style="display:flex;gap:12px;align-items:flex-end;">
+          <div class="form-group" style="flex:1;margin:0;">
+            <label class="form-label">Year</label>
+            <select class="form-control" id="newYear">
+              <option>FE</option><option>SE</option><option>TE</option><option>BE</option>
+            </select>
+          </div>
+          <div class="form-group" style="flex:1;margin:0;">
+            <label class="form-label">Section</label>
+            <input class="form-control" id="newSection" placeholder="A, B, C...">
+          </div>
+          <div class="form-group" style="flex:1;margin:0;">
+            <label class="form-label">Max Students</label>
+            <input class="form-control" type="number" id="newMaxStudents" value="60">
+          </div>
+          <button class="btn btn-accent" onclick="addSection()">Add</button>
+        </div>
+      </div>
+
+      {% if sections %}
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead><tr>
+            <th>Year</th><th>Section</th><th>Label</th><th>Max Students</th><th>Actions</th>
+          </tr></thead>
+          <tbody>
+          {% for sec in sections %}
+          <tr>
+            <td><span class="badge badge-blue">{{ sec.year }}</span></td>
+            <td><strong>{{ sec.name }}</strong></td>
+            <td><span class="badge badge-teal">{{ sec.label }}</span></td>
+            <td>{{ sec.max_students }}</td>
+            <td>
+              <button class="btn btn-danger btn-sm" onclick="deleteSection({{ sec.id }}, '{{ sec.label }}')">
+                🗑 Delete
+              </button>
+            </td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div style="text-align:center;padding:32px;color:var(--text-muted);">
+        No sections yet. Upload a CSV with section data or add manually above.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function updateFileName(input, targetId) {
+  const el = document.getElementById(targetId);
+  if (input.files[0]) {
+    el.textContent = '📎 ' + input.files[0].name;
+  }
+}
+
+function toggleAddSection() {
+  const f = document.getElementById('addSectionForm');
+  f.style.display = f.style.display === 'none' ? 'block' : 'none';
+}
+
+async function addSection() {
+  const year = document.getElementById('newYear').value;
+  const name = document.getElementById('newSection').value.trim().toUpperCase();
+  const max  = document.getElementById('newMaxStudents').value;
+  if (!name) { showToast('Section name required','error'); return; }
+  const res = await fetch('/api/sections', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({year, name, max_students: max})
+  });
+  if (res.ok) { showToast(`Section ${year}-${name} added!`, 'success'); setTimeout(()=>location.reload(),800); }
+  else { const e = await res.json(); showToast(e.error||'Error','error'); }
+}
+
+async function deleteSection(id, label) {
+  if (!confirm(`Delete section ${label}? This will also delete its timetable.`)) return;
+  const res = await fetch(`/api/sections/${id}`, {method:'DELETE'});
+  if (res.ok) { showToast(`Section ${label} deleted`, 'success'); setTimeout(()=>location.reload(),800); }
+  else showToast('Error deleting section','error');
+}
+
+// Drag-and-drop on upload zones
+['teacherZone','roomsZone'].forEach(zoneId => {
+  const zone = document.getElementById(zoneId);
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-active'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-active'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-active');
+    const fileInput = zone.nextElementSibling;
+    if (e.dataTransfer.files.length) {
+      fileInput.files = e.dataTransfer.files;
+      const nameId = zoneId === 'teacherZone' ? 'teacherFileName' : 'roomsFileName';
+      document.getElementById(nameId).textContent = '📎 ' + e.dataTransfer.files[0].name;
+    }
+  });
+});
+</script>
+{% endblock %}
